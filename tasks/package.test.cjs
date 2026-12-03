@@ -17,6 +17,21 @@ test('fork has a separate package, application and installer identity', () => {
   assert.ok(pkg.build.files.includes('LICENSE'), 'Application MIT notice must ship inside app.asar');
 });
 
+test('NSIS registers Taskofon as the Windows uninstall publisher', async () => {
+  const path = require('node:path');
+  const { AppInfo } = require('app-builder-lib');
+  const { readPackageJson } = require('app-builder-lib/out/util/packageMetadata');
+  const { NsisTarget } = require('app-builder-lib/out/targets/nsis/NsisTarget');
+  const metadata = await readPackageJson(path.join(__dirname, '../package.json'));
+  const appInfo = new AppInfo({ metadata, config: pkg.build });
+  const defines = { APP_FILENAME: 'Taskofon' };
+  NsisTarget.prototype.configureDefinesForAllTypeOfInstaller.call({
+    packager: { appInfo }, options: pkg.build.nsis, isWebInstaller: false,
+  }, defines);
+  assert.equal(defines.COMPANY_NAME, 'Taskofon',
+    'NSIS writes COMPANY_NAME to the Windows uninstall Publisher field');
+});
+
 test('Taskofon uses supplied icons without changing the persistent profile identity', () => {
   const fs = require('node:fs');
   assert.equal(pkg.version, '1.0.1');
