@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Taskofon</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="side-left">
+  <div class="card" id="card">
+    <!-- header -->
+    <header class="header">
+      <div class="brand">
+        <img class="logo" src="../build/Taskofon.png" alt="" draggable="false" />
+        <span>Taskofon</span>
+      </div>
+
+      <div class="win-btns">
+        <button class="icon-btn" id="btnMenu" title="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+        </button>
+        <button class="icon-btn" id="btnPin" title="Keep on top">
+          <svg viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 .5 4.5L13 20l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L10 10l4-4 1-3Z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnMini" title="Collapse">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="icon-btn" id="btnClose" title="Hide (Alt+Shift+T to bring back)">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="panes" id="panes">
+      <!-- list column -->
+      <section class="list-col">
+        <nav class="tabs" id="tabs"></nav>
+        <div class="list-content">
+        <ul class="tasks" id="tasks"></ul>
+
+        <form class="add-task" id="addForm" autocomplete="off">
+          <span class="plus">+</span>
+          <input id="addInput" aria-label="New task" placeholder="Add a new task" maxlength="200" />
+          <kbd class="hint">↵</kbd>
+        </form>
+
+        </div>
+      </section>
+
+      <!-- detail column -->
+      <section class="detail-col" id="detail" inert>
+        <div class="detail-head">
+          <textarea id="dTitle" class="d-title" rows="1" placeholder="Untitled" maxlength="200"></textarea>
+          <button class="icon-btn" id="dMore" title="More">
+            <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+          </button>
+          <button class="icon-btn" id="dClose" title="Close (Esc)">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div class="detail-summary">
+          <div class="detail-compact">
+            <button class="status-pill" id="dStatus" aria-label="Change status"></button>
+            <div class="compact-due" id="dDueCompact">
+              <button id="dDateCompact" class="compact-control" aria-label="Set due date"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="dDateCompactLabel"></span></button>
+              <button id="dTimeCompact" class="compact-control" aria-label="Set time"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="dTimeCompactLabel"></span></button>
+            </div>
+            <button class="compact-priority compact-control" id="dPriorityCompact" aria-label="Change priority"></button>
+          </div>
+          <div class="detail-tag-row">
+            <div class="tags" id="dTags" aria-label="Task tags"></div>
+            <button type="button" class="icon-btn" id="dTagExpand" hidden aria-expanded="false" aria-controls="dTags" aria-label="Показать все теги"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" id="dTagAdd" class="tag-add" aria-label="Добавить тег" aria-expanded="false" aria-haspopup="listbox" aria-controls="tagOptions">+ Add</button>
+          </div>
+          <div id="tagInputHome" hidden><input class="tag-input" id="dTagInput" aria-label="Теги: поиск и добавление" placeholder="Найти или создать тег…" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="tagOptions" autocomplete="off" /></div>
+        </div>
+
+        <div class="detail-scroll">
+
+          <textarea id="dDesc" class="d-desc" rows="2" placeholder="Add a description…"></textarea>
+
+          <div class="section-head">
+            <span>Subtasks</span><span class="muted" id="dSubCount">0 / 0</span>
+          </div>
+          <ul class="subtasks" id="dSubs"></ul>
+          <form id="dSubForm" class="sub-add" autocomplete="off">
+            <span class="plus">+</span><input id="dSubInput" placeholder="Add a subtask" maxlength="200" />
+          </form>
+
+          <div class="section-head"><span id="commentsHeading">Заметки</span></div>
+          <div id="dComments" aria-labelledby="commentsHeading"></div>
+          <form id="dCommentForm" class="comment-form" autocomplete="off">
+            <textarea id="dCommentInput" class="comment-input" rows="3" aria-label="Новый комментарий" placeholder="Добавить заметку"></textarea>
+            <div class="comment-actions"><span id="dCommentDraftStatus" class="muted" role="status"></span><button type="submit" id="dCommentSend" class="comment-submit">Добавить</button></div>
+          </form>
+          <div id="saveError" class="save-error" role="alert" hidden><span>Не удалось сохранить. Текст остаётся в приложении.</span><button type="button" id="retrySave">Повторить сохранение</button></div>
+
+          <div class="d-created muted" id="dCreated"></div>
+          <time class="d-completed muted" id="dCompleted" hidden></time>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="menuLayer"></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="surface.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
