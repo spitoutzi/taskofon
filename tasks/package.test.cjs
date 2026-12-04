@@ -32,9 +32,9 @@ test('NSIS registers Taskofon as the Windows uninstall publisher', async () => {
     'NSIS writes COMPANY_NAME to the Windows uninstall Publisher field');
 });
 
-test('Taskofon uses supplied icons without changing the persistent profile identity', () => {
+test('Taskofon uses supplied icons and consistent release metadata', () => {
   const fs = require('node:fs');
-  assert.equal(pkg.version, '1.0.1');
+  assert.equal(pkg.version, '1.0.2');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.deepEqual(pkg.repository, {type: 'git', url: 'https://github.com/spitoutzi/taskofon.git'});

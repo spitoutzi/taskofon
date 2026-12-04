@@ -1,13 +1,14 @@
 {
   "name": "taskofon",
   "productName": "Taskofon",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Taskofon — a local desktop task widget",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
-    "test": "node --test tasks/comments-storage.test.cjs tasks/comments-harness.test.cjs tasks/layout-harness.test.cjs tasks/window-shape.test.cjs tasks/package.test.cjs"
+    "test": "node --test tasks/profile.test.cjs tasks/comments-storage.test.cjs tasks/comments-harness.test.cjs tasks/layout-harness.test.cjs tasks/window-shape.test.cjs tasks/package.test.cjs",
+    "test:profile": "node --test tasks/profile.test.cjs && node tasks/profile-smoke-runner.cjs"
   },
   "author": "Taskofon",
   "license": "MIT",

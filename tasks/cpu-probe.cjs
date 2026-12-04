@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const runtime = path.join(__dirname, '.runtime');
 fs.mkdirSync(runtime, { recursive: true });
 const appData = fs.mkdtempSync(path.join(runtime, 'cpu-'));
-const profile = path.join(appData, 'Task Nest ZI');
+const profile = path.join(appData, 'Taskofon');
 fs.mkdirSync(profile);
 app.setPath('appData', appData);
 app.setPath('userData', profile);

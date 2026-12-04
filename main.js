@@ -7,8 +7,8 @@ const { windowShape } = require('./src/window-shape.cjs');
 
 // Keep the personal fork separate from the upstream app before any I/O.
 const APP_NAME = 'Taskofon';
-// Storage identity is stable across rebranding: existing tasks stay where they are.
-const PROFILE_NAME = 'Task Nest ZI';
+// Use only the Taskofon profile; never probe or import the legacy profile.
+const PROFILE_NAME = 'Taskofon';
 const APP_ID = 'com.spitoutzi.tasknestzi';
 app.setName(APP_NAME);
 const profileDir = path.join(app.getPath('appData'), PROFILE_NAME);

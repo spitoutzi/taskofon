@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {insetEdges}=require('./layout-motion-oracle.cjs');
 if(process.argv.slice(2).length){console.error('surface-smoke accepts no scenario arguments');app.exit(1);}
 const runtime=path.join(__dirname,'.runtime');fs.mkdirSync(runtime,{recursive:true});
-const root=fs.mkdtempSync(path.join(runtime,'surface-profile-')),profile=path.join(root,'Task Nest ZI');fs.mkdirSync(profile);
+const root=fs.mkdtempSync(path.join(runtime,'surface-profile-')),profile=path.join(root,'Taskofon');fs.mkdirSync(profile);
 app.setPath('appData',root);app.setPath('userData',profile);
 app.getLoginItemSettings=()=>({openAtLogin:false});app.setLoginItemSettings=()=>{throw Error('OS startup writes forbidden');};globalShortcut.register=()=>false;
 const seed={version:2,activeCat:'surface',categories:[{id:'surface',name:'Surface fixture',icon:'🧪'}],tasks:[{id:'fixture',catId:'surface',title:'Fixed surface fixture',done:false,status:'todo',date:'',time:'',priority:'none',desc:'Synthetic data only',tags:[],subtasks:[],comments:[],commentDraft:null,commentEditDraft:null,createdAt:1700000000000}]};

@@ -14,7 +14,7 @@ if(!expected.length||new Set(expected).size!==expected.length||expected.some(nam
 }
 const appData=restore?fs.readFileSync(path.join(runtime,'comments-restart-profile.txt'),'utf8'):fs.mkdtempSync(path.join(runtime,'comments-ui-'));
 assert.equal(path.dirname(appData),runtime,'Only disposable profiles inside this harness runtime are allowed');
-const profile=path.join(appData,'Task Nest ZI');fs.mkdirSync(profile,{recursive:true});
+const profile=path.join(appData,'Taskofon');fs.mkdirSync(profile,{recursive:true});
 app.setPath('appData',appData);app.setPath('userData',profile);
 app.getLoginItemSettings=()=>({openAtLogin:false});app.setLoginItemSettings=()=>{throw new Error('No OS autostart writes permitted');};
 const originalText='  Прежняя заметка\n📝 <b>не HTML</b>\n  ';

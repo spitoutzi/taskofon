@@ -11,7 +11,7 @@ const arg=process.argv.find(a=>a.startsWith('--case='));
 const expected=arg?arg.slice(7).split(','):allowed;
 if(!expected.length||new Set(expected).size!==expected.length||expected.some(x=>!allowed.includes(x))){console.error('Invalid layout scenario selection');app.exit(1);}
 fs.mkdirSync(runtime,{recursive:true});
-const appData=fs.mkdtempSync(path.join(runtime,'layout-'));const profile=path.join(appData,'Task Nest ZI');fs.mkdirSync(profile);
+const appData=fs.mkdtempSync(path.join(runtime,'layout-'));const profile=path.join(appData,'Taskofon');fs.mkdirSync(profile);
 app.setPath('appData',appData);app.setPath('userData',profile);
 app.getLoginItemSettings=()=>({openAtLogin:false});app.setLoginItemSettings=()=>{throw new Error('No OS autostart changes');};
 fs.writeFileSync(path.join(profile,'window.json'),JSON.stringify({v2:true,autoStartInit:true,autoStart:false}));

@@ -14,7 +14,7 @@ const legacy = (extra = {}) => ({ version: 1, activeCat: 'c', categories: [{ id:
 const modern = () => { const d = legacy({ comments: [comment()], commentDraft: null, commentEditDraft: null }); d.version = 2; delete d.tasks[0].notes; return d; };
 function harness(data, fail = () => false, raw) {
   const dir = fs.mkdtempSync(path.join(runtime, 'comments-storage-'));
-  const profile = path.join(dir, 'Task Nest ZI'); fs.mkdirSync(profile);
+  const profile = path.join(dir, 'Taskofon'); fs.mkdirSync(profile);
   const file = path.join(profile, 'tasknest.json');
   const bytes = raw || JSON.stringify(data, null, 3) + '\n'; fs.writeFileSync(file, bytes);
   fs.writeFileSync(path.join(profile, 'window.json'), '{"v2":true,"autoStartInit":true,"autoStart":false}');
