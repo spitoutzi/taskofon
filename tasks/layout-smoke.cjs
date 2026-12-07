@@ -5,12 +5,13 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {validateMotion}=require('./layout-motion-oracle.cjs');
-const runtime=path.join(__dirname,'.runtime');
-const allowed=['category-initial','composer','fixed-panels','motion','native-frame','edge','rapid','late-close','reduced-motion','mini'];
+const runtimeRoot=path.join(__dirname,'.runtime');
+const allowed=['category-initial','composer','fixed-panels','motion','native-frame','edge','rapid','late-close','reduced-motion','mini','minimize','collapse-list','collapse-detail','compact-menu','compact-counter','compact-composer','compact-draft','compact-enter','compact-plus','compact-repeat','compact-race','compact-pin-toast'];
 const arg=process.argv.find(a=>a.startsWith('--case='));
 const expected=arg?arg.slice(7).split(','):allowed;
 if(!expected.length||new Set(expected).size!==expected.length||expected.some(x=>!allowed.includes(x))){console.error('Invalid layout scenario selection');app.exit(1);}
-fs.mkdirSync(runtime,{recursive:true});
+fs.mkdirSync(runtimeRoot,{recursive:true});
+const runtime=fs.mkdtempSync(path.join(runtimeRoot,'window-controls-layout-'));
 const appData=fs.mkdtempSync(path.join(runtime,'layout-'));const profile=path.join(appData,'Taskofon');fs.mkdirSync(profile);
 app.setPath('appData',appData);app.setPath('userData',profile);
 app.getLoginItemSettings=()=>({openAtLogin:false});app.setLoginItemSettings=()=>{throw new Error('No OS autostart changes');};
@@ -20,14 +21,16 @@ const base={catId:'c9',done:false,status:'todo',date:'',time:'',priority:'none',
 const tasks=[{...base,id:'a',title:'Карточка A'},{...base,id:'b',title:'Карточка B'},...Array.from({length:22},(_,i)=>({...base,id:'long'+i,title:'Задача списка '+i,comments:[],subtasks:[]}))];
 fs.writeFileSync(path.join(profile,'tasknest.json'),JSON.stringify({version:2,activeCat:'c9',categories,tasks}));
 const disk=()=>JSON.parse(fs.readFileSync(path.join(profile,'tasknest.json'),'utf8'));
-const delay=ms=>new Promise(r=>setTimeout(r,ms));const results=[],errors=[];let finished=false,composerAdded=false;
+const delay=ms=>new Promise(r=>setTimeout(r,ms));const results=[],errors=[];let finished=false,composerAdded=false,compactAdded=0;
 const deadline=setTimeout(()=>finish(new Error('Layout smoke timeout')),120000);
 // Delay only delivery of one IPC reply, after the real main handler completed.
 let holdCloseReply=false,releaseCloseReply=null;
 const register=ipcMain.handle;
 ipcMain.handle=function(channel,handler){return register.call(this,channel,channel==='win:set-expanded'?async(event,on)=>{const response=handler(event,on);if(!on&&holdCloseReply)await new Promise(resolve=>{releaseCloseReply=resolve;});return response;}:handler);};
-function finish(error){if(finished)return;finished=true;clearTimeout(deadline);const observed=results.map(r=>r.name);const exact=observed.length===expected.length&&observed.length>0&&new Set(observed).size===observed.length&&expected.every(n=>observed.includes(n));const report={status:!error&&!errors.length&&exact&&results.every(r=>r.status==='PASS')?'PASS':'FAIL',platform:process.platform,results,error:error?.stack,errors};fs.writeFileSync(path.join(runtime,'layout-smoke-results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));app.exit(report.status==='PASS'?0:1);}
+function finish(error){if(finished)return;finished=true;clearTimeout(deadline);const observed=results.map(r=>r.name);const exact=observed.length===expected.length&&observed.length>0&&new Set(observed).size===observed.length&&expected.every(n=>observed.includes(n));const report={status:!error&&!errors.length&&exact&&results.every(r=>r.status==='PASS')?'PASS':'FAIL',platform:process.platform,evidenceDirectory:runtime,results,error:error?.stack,errors};fs.writeFileSync(path.join(runtime,'layout-smoke-results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));app.exit(report.status==='PASS'?0:1);}
 app.on('browser-window-created',(_e,win)=>{
+ const nativeCalls={minimize:0,hide:0};
+ for(const name of Object.keys(nativeCalls)){const original=win[name].bind(win);win[name]=(...args)=>{nativeCalls[name]++;return original(...args);};}
  win.webContents.on('preload-error',(_e,_p,e)=>errors.push(String(e)));
  win.webContents.on('render-process-gone',(_e,details)=>errors.push('Renderer process gone: '+details.reason));
  win.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
@@ -41,7 +44,11 @@ app.on('browser-window-created',(_e,win)=>{
  const geometry=()=>js("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect().toJSON(),n=document.querySelector('#tabs');return {tabs:r('#tabs'),scroll:n.scrollLeft,list:r('.list-col'),detail:r('#detail'),header:r('.header'),card:r('#card'),form:r('#addForm'),tasks:r('#tasks'),title:document.querySelector('#dTitle').value};})()");
  const near=(a,b,label)=>assert.ok(Math.abs(a-b)<=1,label+': '+a+' vs '+b);
  async function position(x){const b=win.getBounds();win.setResizable(true);win.setBounds({...b,x});win.setResizable(false);await delay(100);}
- async function run(name,fn){if(!expected.includes(name))return;try{await fn();const saved=disk();for(const t of tasks)assert.deepEqual(saved.tasks.filter(item=>item.id===t.id),[t],'Original task preserved after '+name);assert.equal(saved.tasks.length,tasks.length+(composerAdded?1:0),'Only the expected composer task may be added');assert.deepEqual(errors,[]);results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.stack});}finally{fs.writeFileSync(path.join(runtime,'layout-'+name+'.png'),(await win.webContents.capturePage()).toPNG());}}
+ async function run(name,fn){if(!expected.includes(name))return;try{await fn();const saved=disk();for(const t of tasks)assert.deepEqual(saved.tasks.filter(item=>item.id===t.id),[t],'Original task preserved after '+name);assert.equal(saved.tasks.length,tasks.length+(composerAdded?1:0)+compactAdded,'Only expected composer tasks may be added');assert.deepEqual(errors,[]);results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.stack});}finally{await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await delay(60);fs.writeFileSync(path.join(runtime,'layout-'+name+'.png'),(await win.webContents.capturePage()).toPNG());}}
+ async function compact(on){if(await js("document.body.classList.contains('mini')")!==on)await pointer('#btnMini');await until(()=>js("document.body.classList.contains('mini') === "+on),'Compact state '+on);await delay(80);}
+ async function full(){await compact(false);await close();}
+ async function visible(selector){const g=await js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x,y:r.y,left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height,display:getComputedStyle(e).display,viewport:innerHeight};})()`);assert.ok(g,'Required control '+selector);assert.ok(g.width>0&&g.height>0&&g.display!=='none','Visible control '+selector);assert.ok(g.top>=10&&g.bottom<=g.viewport-10+1,'Control fits native viewport '+selector+': '+JSON.stringify(g));return g;}
+ async function fillComposer(text){await pointer('#addInput');await js(`(()=>{const e=document.querySelector('#addInput');e.value=${JSON.stringify(text)};e.dispatchEvent(new Event('input',{bubbles:true}));})()`);}
  async function arm(){await js(`
   window.__motionObserver?.disconnect();window.__frames=[];window.__collect=true;
   (()=>{
@@ -78,7 +85,7 @@ app.on('browser-window-created',(_e,win)=>{
   await close();const wa=screen.getDisplayMatching(win.getBounds()).workArea;await position(wa.x+wa.width-790);
   const b=win.getBounds(),before=await geometry();await open();const after=await geometry(),opened=win.getBounds();
   near(opened.x+after.tabs.x,b.x+before.tabs.x,'Categories stay on screen');near(after.tabs.width,before.tabs.width,'Category width');near(after.tabs.top,before.tabs.top,'Category top');assert.equal(after.scroll,before.scroll);
-  near(after.detail.top,after.header.bottom,'Card begins directly below window bar');near(after.detail.bottom,after.card.bottom-1,'Card fills remaining height');assert.ok(after.detail.right<=after.list.left+1,'Detail on the left');assert.equal(after.title,'Карточка A');assert.equal(await js("getComputedStyle(document.querySelector('.header')).webkitAppRegion"),'drag');assert.equal(await js("getComputedStyle(document.querySelector('.win-btns')).webkitAppRegion"),'no-drag');
+  near(after.detail.top,after.header.bottom,'Card begins directly below window bar');near(after.detail.bottom,await js("document.querySelector('#btnMini').getBoundingClientRect().top"),'Detail fills height above disclosure');assert.ok(after.detail.right<=after.list.left+1,'Detail on the left');assert.equal(after.title,'Карточка A');assert.equal(await js("getComputedStyle(document.querySelector('.header')).webkitAppRegion"),'drag');assert.equal(await js("getComputedStyle(document.querySelector('.win-btns')).webkitAppRegion"),'no-drag');
   await close();const c=await geometry();near(win.getBounds().x+c.tabs.x,b.x+before.tabs.x,'Categories remain after close');assert.equal(c.scroll,before.scroll);
  });
  await run('motion',async()=>{
@@ -128,7 +135,63 @@ app.on('browser-window-created',(_e,win)=>{
   await close();win.webContents.debugger.attach('1.3');try{await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await open();assert.equal(await js("matchMedia('(prefers-reduced-motion: reduce)').matches"),true);assert.ok(await js("getComputedStyle(document.querySelector('#card')).transitionDuration.split(',').every(t=>parseFloat(t)===0)"),'Reduced motion has no panel animation');await close();}finally{await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[]});win.webContents.debugger.detach();}
  });
  await run('mini',async()=>{
-  await close();const h=win.getBounds().height;await pointer('#btnMini');await until(()=>win.getBounds().height===78,'Mini mode');assert.ok(await js("document.querySelector('#miniCount').textContent.includes('left')"));await pointer('#btnMini');await until(()=>win.getBounds().height===h,'Restore mini');assert.equal(win.getBounds().width,780);assert.ok((await geometry()).form.height>0);
+  await full();const h=win.getBounds().height;await compact(true);assert.equal(win.getBounds().height,146,'Compact native height');assert.equal(await js('innerHeight'),146);await compact(false);await until(()=>win.getBounds().height===h,'Restore full height');assert.equal(win.getBounds().width,780);assert.ok((await geometry()).form.height>0);
+ });
+ await run('minimize',async()=>{
+  await full();assert.equal(await js("document.querySelector('#btnMinimize')?.title"),'Minimize');const before=win.getBounds(),calls={...nativeCalls};await pointer('#btnMinimize');await until(()=>nativeCalls.minimize===calls.minimize+1,'Real native minimize requested');assert.equal(nativeCalls.hide,calls.hide);assert.equal(await js("document.body.classList.contains('mini')"),false);app.emit('second-instance');await until(()=>win.isVisible(),'Return from minimize request');assert.deepEqual(win.getBounds(),before);
+ });
+ for(const detail of [false,true])await run(detail?'collapse-detail':'collapse-list',async()=>{
+  await full();if(detail)await open();assert.equal(await js("!!document.querySelector('#btnMini').closest('.header')"),false,'Disclosure is below composer, not a header minimize');const bar=await visible('#btnMini'),g=await geometry();assert.ok(bar.top>=g.form.bottom-1,'Disclosure follows composer');near(bar.bottom,g.card.bottom-1,'Disclosure at bottom of visible card');if(detail){near(bar.left,g.card.left+1,'Wide disclosure left');near(bar.width,g.card.width-2,'Wide disclosure width');}else{near(bar.left,g.list.left,'List disclosure left');near(bar.width,g.list.width,'List disclosure width');}const center=await visible('#btnMini svg');near(center.x+center.width/2,bar.x+bar.width/2,'Chevron centered in visible strip');for(const x of [bar.left+5,bar.right-5])assert.equal(await js(`document.querySelector('#btnMini').contains(document.elementFromPoint(${Math.round(x)},${Math.round(bar.top+bar.height/2)}))`),true,'Full disclosure hit area');assert.equal(await js("document.querySelector('#btnMini').getAttribute('aria-expanded')"),'true');
+ });
+ await run('compact-menu',async()=>{
+  await full();await pointer('#btnMenu');await until(()=>js("document.querySelectorAll('.menu').length>0"),'Settings opens in full');await compact(true);assert.equal(await js("getComputedStyle(document.querySelector('#btnMenu')).display"),'none','Settings takes no compact space');assert.equal(await js("document.querySelectorAll('.menu').length"),0,'Open popup closes on collapse');await js("document.querySelector('#btnPin').focus()");for(let i=0;i<8;i++){await key('Tab');assert.notEqual(await js('document.activeElement.id'),'btnMenu','Hidden Settings not reachable by Tab');}await compact(false);await visible('#btnMenu');await pointer('#btnMenu');await until(()=>js("document.querySelectorAll('.menu').length>0"),'Settings works again after Expand');await key('Escape');
+ });
+ await run('compact-counter',async()=>{
+  await compact(true);assert.equal(await js("!!document.querySelector('#miniCount')"),false,'Remove the former compact aggregate counter');assert.equal(await js("document.querySelector('.brand').innerText"),'Taskofon');await compact(false);assert.equal(await js("document.querySelector('.tab.active .count').textContent"),String(tasks.length+(composerAdded?1:0)+compactAdded),'Category counter remains');
+ });
+ await run('compact-composer',async()=>{
+  await compact(true);const field=await visible('#addInput'),plus=await visible('#addForm button[type=submit]'),bar=await visible('#btnMini');assert.equal(win.getBounds().height,146);assert.ok(field.bottom<=bar.top&&plus.bottom<=bar.top,'Composer does not overlap disclosure');assert.equal(await js("document.querySelectorAll('#addInput').length"),1);assert.equal(await js("getComputedStyle(document.querySelector('#tasks')).display"),'none');assert.equal(await js("document.querySelector('#btnMini').title"),'Expand');await pointer('#addInput');
+ });
+ await run('compact-draft',async()=>{
+  await full();const h=win.getBounds().height,text='  Черновик 🙂 17:30 !high  ';await fillComposer(text);await compact(true);assert.equal(await js("document.querySelector('#addInput').value"),text);await compact(false);assert.equal(await js("document.querySelector('#addInput').value"),text);await compact(true);const n=nativeCalls.minimize,hidden=nativeCalls.hide;assert.equal(await js("!!document.querySelector('#btnMinimize')"),true,'Separate Minimize exists');await pointer('#btnMinimize');await until(()=>nativeCalls.minimize===n+1,'Compact minimize API request');assert.equal(nativeCalls.hide,hidden);app.emit('second-instance');await until(()=>win.isVisible(),'Compact reveal');assert.equal(await js("document.body.classList.contains('mini')"),true);assert.equal(await js("document.querySelector('#addInput').value"),text);assert.equal(win.getBounds().height,146);await compact(false);assert.equal(win.getBounds().height,h);assert.equal(await js("document.querySelector('#addInput').value"),text);await fillComposer('');
+ });
+ for(const [name,text,title,time,priority] of [['compact-enter','Быстрая запись Enter 17:30 !high','Быстрая запись Enter','17:30','high'],['compact-plus','Быстрая запись Plus 09:00 !low','Быстрая запись Plus','09:00','low']])await run(name,async()=>{
+  await compact(true);await visible('#addInput');await fillComposer(text);if(name==='compact-enter')await key('Enter');else{await visible('#addForm button[type=submit]');await pointer('#addForm button[type=submit]');}await until(()=>disk().tasks.some(t=>t.title===title),'Compact addition persisted');compactAdded++;const matches=disk().tasks.filter(t=>t.title===title);assert.equal(matches.length,1);assert.equal(matches[0].catId,'c9');assert.equal(matches[0].time,time);assert.equal(matches[0].priority,priority);assert.equal(await js("document.querySelector('#addInput').value"),'');const count=disk().tasks.length;if(name==='compact-enter')await key('Enter');else await pointer('#addForm button[type=submit]');await delay(300);assert.equal(disk().tasks.length,count,'Empty repeat does not duplicate');
+ });
+ await run('compact-repeat',async()=>{
+  await full();await open();await js("document.querySelector('#btnMini').click();document.querySelector('#btnMini').click()");await delay(500);assert.equal(await js("document.body.classList.contains('mini')"),true,'Ignore a repeated click while detail closes');assert.equal(win.getBounds().height,146);assert.equal(await js("document.querySelector('#btnMini').getAttribute('aria-expanded')"),'false');assert.equal(await js("document.querySelector('#btnMini').disabled"),false);await compact(false);
+ });
+ await run('compact-race',async()=>{
+  await full();const draft='  Черновик при Collapse 🙂  ';await fillComposer(draft);await open('a');
+  const during=await js(`(()=>{
+   document.querySelector('#btnMini').click();
+   const state={locked:document.querySelector('#btnMini').disabled,expanded:document.body.classList.contains('expanded'),open:document.body.classList.contains('open'),mini:document.body.classList.contains('mini')};
+   document.querySelector('.task[data-id="b"]').click();
+   return state;
+  })()`);
+  assert.deepEqual(during,{locked:true,expanded:true,open:false,mini:false},'Competing row click occurs during unfinished detail close');
+  await until(()=>js("!document.querySelector('#btnMini').disabled"),'Collapse transition ends');
+  const state=await js("({mini:document.body.classList.contains('mini'),expanded:document.body.classList.contains('expanded'),open:document.body.classList.contains('open'),inert:document.querySelector('#detail').inert,draft:document.querySelector('#addInput').value})");
+  fs.writeFileSync(path.join(runtime,'compact-race-state.json'),JSON.stringify({during,state,bounds:win.getBounds()},null,2));
+  assert.equal(win.getBounds().height,146);assert.deepEqual(state,{mini:true,expanded:false,open:false,inert:true,draft},'Collapse owns the transition despite a competing detail open');
+  const bar=await visible('#btnMini'),g=await geometry();near(bar.width,g.list.width,'Compact disclosure spans only visible list');near(bar.left,g.list.left,'Compact disclosure stays aligned with list');
+  await compact(false);assert.equal(await js("document.body.classList.contains('expanded')||document.body.classList.contains('open')"),false,'Expand does not reopen the competing card');assert.equal(await js("document.querySelector('#addInput').value"),draft);
+  await open('b');assert.equal(await js("document.querySelector('#dTitle').value"),'Карточка B','Opening a card is available again after Expand');await close();await fillComposer('');
+ });
+ await run('compact-pin-toast',async()=>{
+  await compact(true);assert.equal(win.isAlwaysOnTop(),false,'Synthetic fixture starts unpinned');
+  for(const [pinned,message,raw,title] of [[true,'📌 Pinned — stays above other apps','  Заметка при закреплении 🙂  ','Заметка при закреплении 🙂'],[false,'Unpinned — other apps can cover it','  Заметка при откреплении 🙂  ','Заметка при откреплении 🙂']]){
+   await pointer('#btnPin');await until(()=>js("document.querySelector('#toast').classList.contains('show')&&parseFloat(getComputedStyle(document.querySelector('#toast')).opacity)>=.99"),'Real pin notification is visible');
+   assert.equal(await js("document.querySelector('#toast span').textContent"),message);assert.equal(win.isAlwaysOnTop(),pinned);assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'window.json'),'utf8')).pinned,pinned);
+   const toastRect=await visible('#toast');
+   for(const selector of ['#addInput','#addForm button[type=submit]','#btnMini','#btnPin','#btnMinimize','#btnClose']){
+    const r=await visible(selector),overlap=Math.min(r.right,toastRect.right)>Math.max(r.left,toastRect.left)&&Math.min(r.bottom,toastRect.bottom)>Math.max(r.top,toastRect.top);
+    fs.writeFileSync(path.join(runtime,'pin-toast-'+pinned+'-'+selector.replace(/[^a-z]/gi,'')+'.json'),JSON.stringify({toastRect,control:r,overlap},null,2));
+    assert.equal(overlap,false,'Notification does not cover '+selector);assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).contains(document.elementFromPoint(${Math.round(r.x+r.width/2)},${Math.round(r.y+r.height/2)}))`),true,'Notification does not intercept '+selector);
+   }
+   await fillComposer(raw);assert.equal(await js("document.querySelector('#addInput').value"),raw,'Raw input remains usable while notification is visible');assert.equal(await js("document.querySelector('#toast').classList.contains('show')"),true);await pointer('#addForm button[type=submit]');
+   await until(()=>disk().tasks.some(t=>t.title===title),'Add through plus while notification is visible');compactAdded++;const matches=disk().tasks.filter(t=>t.title===title);assert.equal(matches.length,1);assert.equal(matches[0].catId,'c9');assert.equal(await js("document.querySelector('#addInput').value"),'');
+  }
  });
  finish();
  }catch(e){finish(e);}

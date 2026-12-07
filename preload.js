@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('nest', {
   setExpanded: (on) => ipcRenderer.invoke('win:set-expanded', on),
   setSurface: (regions) => ipcRenderer.invoke('win:set-surface', regions),
   setMini: (on) => ipcRenderer.invoke('win:set-mini', on),
+  minimize: () => ipcRenderer.invoke('win:minimize'),
   hide: () => ipcRenderer.send('win:hide'),
   togglePin: () => ipcRenderer.invoke('win:toggle-pin'),
   getPin: () => ipcRenderer.invoke('win:get-pin'),

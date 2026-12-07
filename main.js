@@ -17,7 +17,7 @@ app.setPath('userData', profileDir);
 
 const COLLAPSED_W = 400;   // list only (includes 10px shadow gutter each side)
 const EXPANDED_W = 780;    // list + detail
-const MINI_H = 78;         // header-only "mini" mode
+const MINI_H = 146;        // header, quick composer and disclosure strip
 const MARGIN = 16;
 
 let win = null;
@@ -215,6 +215,39 @@ function workAreaFor(bounds) {
   return screen.getDisplayMatching(bounds).workArea;
 }
 
+// Record only our own state flags, never task text or other windows' titles.
+let lastWindowState = '';
+function traceWindowState(reason) {
+  if (!win || win.isDestroyed()) return;
+  const state = JSON.stringify({ reason, pinned: !!prefs.pinned,
+    topmost: win.isAlwaysOnTop(), visible: win.isVisible(),
+    minimized: win.isMinimized(), focused: win.isFocused() });
+  if (state === lastWindowState) return;
+  lastWindowState = state;
+  log('window-state', state);
+}
+
+function reconcilePinned(reason) {
+  if (!win || win.isDestroyed()) return;
+  const requested = !!prefs.pinned;
+  const actual = win.isAlwaysOnTop();
+  if (actual !== requested) {
+    log('window-pin-repair', JSON.stringify({ reason, requested, actual }));
+    win.setAlwaysOnTop(requested);
+  }
+  traceWindowState(reason);
+}
+
+function showWindow(reason, activate = true) {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  reconcilePinned(reason);
+  // Only an explicit user request raises/focuses; startup adds neither.
+  if (activate) { win.moveTop(); win.focus(); }
+  traceWindowState(reason);
+}
+
 function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
   fullHeight = Math.min(860, wa.height - MARGIN * 2);
@@ -242,7 +275,7 @@ function createWindow() {
     resizable: false,
     maximizable: false,
     fullscreenable: false,
-    skipTaskbar: true,
+    skipTaskbar: false,
     hasShadow: false,
     alwaysOnTop: !!prefs.pinned,
     show: false,
@@ -260,7 +293,16 @@ function createWindow() {
     win.setShape(windowShape([{ x: EXPANDED_W - COLLAPSED_W + 10, y: 10, width: COLLAPSED_W - 20, height: fullHeight - 20, radius: 18 }], win.getContentBounds()));
   }
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => showWindow('startup', false));
+
+  // Shell restore/focus can happen without the tray or shortcut reveal path.
+  // Never fight blur, minimization, Show Desktop, or topmost-change events.
+  for (const event of ['show', 'restore', 'focus']) {
+    win.on(event, () => reconcilePinned(event));
+  }
+  for (const event of ['blur', 'hide', 'minimize', 'always-on-top-changed']) {
+    win.on(event, () => traceWindowState(event));
+  }
 
   // If the bridge to the main process failed to load, reload instead of running without saving.
   let reloads = 0;
@@ -294,18 +336,12 @@ function setBounds(b) {
   win.setBounds(b);
 }
 
-function toggleShow() {
-  if (!win) return;
-  if (win.isVisible() && win.isFocused()) win.hide();
-  else { win.show(); win.focus(); }
-}
-
 // ---------- tray ----------
 function buildTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `Show ${APP_NAME}`, click: () => { win.show(); win.focus(); } },
-    { label: 'Hide', click: () => win.hide() },
+    { label: `Show ${APP_NAME}`, click: () => showWindow('tray-show') },
+
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (m) => setAutoStart(m.checked) },
     { label: 'Always on top', type: 'checkbox', checked: !!prefs.pinned, click: (m) => setPinned(m.checked) },
@@ -324,11 +360,12 @@ function setPinned(on) {
 }
 
 function resetPosition() {
+  if (!win || win.isDestroyed()) return;
   const wa = screen.getPrimaryDisplay().workArea;
   const w = win.getBounds().width;
   setBounds({ x: wa.x + wa.width - w - MARGIN + 10, y: wa.y + MARGIN, width: w, height: win.getBounds().height });
   win.emit('moved');
-  win.show();
+  showWindow('reset-position');
 }
 
 // ---------- IPC ----------
@@ -368,6 +405,12 @@ ipcMain.handle('win:set-mini', (_e, on) => {
   return mini;
 });
 
+ipcMain.handle('win:minimize', (event) => {
+  if (!win || win.isDestroyed()) return false;
+  if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) throw new Error('Invalid minimize sender');
+  win.minimize();
+  return true;
+});
 ipcMain.on('win:hide', () => win.hide());
 ipcMain.handle('win:toggle-pin', () => { setPinned(!prefs.pinned); return prefs.pinned; });
 ipcMain.handle('win:get-pin', () => !!prefs.pinned);
@@ -379,7 +422,7 @@ ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+  app.on('second-instance', () => showWindow('second-instance'));
 
   app.whenReady().then(() => {
     app.setAppUserModelId(APP_ID);
@@ -400,10 +443,10 @@ if (!app.requestSingleInstanceLock()) {
 
     tray = new Tray(appIcon(32));
     tray.setToolTip(APP_NAME);
-    tray.on('click', toggleShow);
+    tray.on('click', () => showWindow('tray-click'));
     buildTrayMenu();
 
-    globalShortcut.register('Alt+Shift+T', toggleShow);
+    globalShortcut.register('Alt+Shift+T', () => showWindow('shortcut'));
   });
 
   app.on('before-quit', () => { app.isQuitting = true; if (lastData) saveData(lastData); });

@@ -22,8 +22,8 @@
         <button class="icon-btn" id="btnPin" title="Keep on top">
           <svg viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 .5 4.5L13 20l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L10 10l4-4 1-3Z"/></svg>
         </button>
-        <button class="icon-btn" id="btnMini" title="Collapse">
-          <svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>
+        <button class="icon-btn" id="btnMinimize" title="Minimize" aria-label="Minimize">
+          <svg viewBox="0 0 24 24"><path d="M5 17h14" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
         <button class="icon-btn" id="btnClose" title="Hide (Alt+Shift+T to bring back)">
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
@@ -39,7 +39,7 @@
         <ul class="tasks" id="tasks"></ul>
 
         <form class="add-task" id="addForm" autocomplete="off">
-          <span class="plus">+</span>
+          <button type="submit" class="plus" aria-label="Add task" title="Add task">+</button>
           <input id="addInput" aria-label="New task" placeholder="Add a new task" maxlength="200" />
           <kbd class="hint">↵</kbd>
         </form>
@@ -101,6 +101,9 @@
         </div>
       </section>
     </div>
+    <button type="button" class="collapse-strip" id="btnMini" title="Collapse" aria-label="Collapse" aria-expanded="true" aria-controls="panes">
+      <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+    </button>
   </div>
 
   <div id="menuLayer"></div>

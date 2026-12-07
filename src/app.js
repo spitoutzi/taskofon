@@ -8,6 +8,7 @@ const api = window.nest || (IN_APP ? null : {
   expandSide: async () => 'left',
   setExpanded: async () => 'left',
   setMini: async (on) => on,
+  minimize: async () => {},
   hide: () => {},
   togglePin: async () => false,
   getPin: async () => false,
@@ -141,15 +142,14 @@ function parseQuickAdd(text) {
   return { title: title.trim() || text.trim(), time, priority };
 }
 
-// ---------- category and mini counters ----------
+// ---------- category counters ----------
 function renderStats() {
   // tab counters
   document.querySelectorAll('.tab[data-id]').forEach((el) => {
     const n = S.tasks.filter((t) => t.catId === el.dataset.id && !t.done).length;
     const c = el.querySelector('.count'); if (c) c.textContent = n || '';
   });
-  const open = S.tasks.filter((t) => !t.done).length;
-  $('#miniCount').textContent = open ? `· ${open} left` : '· all done 🌸';
+
 }
 
 // ---------- tabs ----------
@@ -611,6 +611,7 @@ async function finishDetailMotion() {
 }
 
 async function openDetail(id) {
+  if (mini || miniTransition) return;
   if (!task(id)) return;
   const revision = ++detailRevision;
   openId = id;
@@ -1197,23 +1198,47 @@ async function setPinUI(on) { $('#btnPin').classList.toggle('on', on); $('#btnPi
 $('#btnPin').onclick = async () => { const on = await api.togglePin(); setPinUI(on); toast(on ? '📌 Pinned — stays above other apps' : 'Unpinned — other apps can cover it'); };
 api.onPinChanged(setPinUI);
 $('#btnClose').onclick = () => api.hide();
+$('#btnMinimize').onclick = () => api.minimize();
 
 let mini = false;
+let miniTransition = false;
 $('#btnMini').onclick = async () => {
-  if (!mini) await closeDetail();
-  mini = !mini;
-  if (mini) { document.body.classList.add('mini'); await api.setMini(true); }
-  else { await api.setMini(false); document.body.classList.remove('mini'); }
-  $('#btnMini').title = mini ? 'Expand' : 'Collapse';
-  $('#btnMini').innerHTML = mini
-    ? '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    : '<svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>';
+  if (miniTransition) return;
+  const button = $('#btnMini');
+  miniTransition = true;
+  button.disabled = true;
+  const nextMini = !mini;
+  try {
+    if (nextMini) {
+      closeMenu();
+      await closeDetail();
+      document.body.classList.add('mini');
+      await api.setMini(true);
+    } else {
+      await api.setMini(false);
+      document.body.classList.remove('mini');
+    }
+    mini = nextMini;
+    button.title = mini ? 'Expand' : 'Collapse';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-expanded', String(!mini));
+    button.querySelector('path').setAttribute('d', mini ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6');
+  } catch (error) {
+    document.body.classList.toggle('mini', mini);
+    console.error('Could not change compact mode', error);
+    toast('Could not change compact mode. Please try again.');
+  } finally {
+    button.disabled = false;
+    miniTransition = false;
+  }
 };
 $('.header').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) $('#btnMini').click(); });
 
 $('#btnMenu').onclick = async (e) => {
+  if (mini || miniTransition) return;
   const anchor = e.currentTarget;
   const auto = await api.getAutoStart();
+  if (mini || miniTransition) return;
   const pinned = $('#btnPin').classList.contains('on');
   showMenu(anchor, [
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'Taskofon will open when you start your laptop' : 'Won’t open at startup'); } },
@@ -1274,8 +1299,7 @@ document.addEventListener('keydown', (e) => {
     if (!STATUS[t.status]) t.status = t.done ? 'done' : 'todo';
     t.done = t.status === 'done';
   }
-  // header mini counter
-  $('.brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
+
   persist();
   renderTabs();
   renderList();

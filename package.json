@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
-    "test": "node --test tasks/profile.test.cjs tasks/comments-storage.test.cjs tasks/comments-harness.test.cjs tasks/layout-harness.test.cjs tasks/window-shape.test.cjs tasks/package.test.cjs",
+    "test": "node --test tasks/profile.test.cjs tasks/comments-storage.test.cjs tasks/comments-harness.test.cjs tasks/layout-harness.test.cjs tasks/window-shape.test.cjs tasks/window-access.test.cjs tasks/package.test.cjs",
     "test:profile": "node --test tasks/profile.test.cjs && node tasks/profile-smoke-runner.cjs"
   },
   "author": "Taskofon",
