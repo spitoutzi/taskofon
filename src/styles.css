@@ -51,12 +51,13 @@ input, textarea { font: inherit; color: inherit; background: none; border: 0; ou
 
 .card {
   --detail-reveal: 0;
+  position: relative;
   height: 100%;
   width: 100%;
   flex: none;
   background: var(--bg);
   border-radius: var(--radius);
-  border: 1px solid rgba(0, 0, 0, .06);
+  border: 1px solid #D1CEC7;
   box-shadow: 0 1px 2px rgba(40, 30, 10, .06), 0 6px 20px rgba(40, 30, 10, .10);
   display: flex;
   flex-direction: column;
@@ -66,6 +67,17 @@ input, textarea { font: inherit; color: inherit; background: none; border: 0; ou
      reveals it and moves the detail; the fixed right column never reflows. */
   clip-path: inset(0 0 0 calc((100% - 380px) * (1 - var(--detail-reveal))) round var(--radius));
   transition: --detail-reveal .26s var(--ease);
+}
+/* Follow the clipped perimeter without changing layout or intercepting input.
+   Absolute offsets use the padding box; add back the card's two border pixels. */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: -1px -1px -1px calc((100% + 2px - 380px) * (1 - var(--detail-reveal)) - 1px);
+  border: 1px solid #D1CEC7;
+  border-radius: var(--radius);
+  pointer-events: none;
+  z-index: 2;
 }
 body.open .card { --detail-reveal: 1; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(.985); } }
@@ -96,7 +108,25 @@ body.open .card { --detail-reveal: 1; }
 #btnPin svg { stroke: none; transition: transform .3s var(--spring); }
 #btnPin.on { color: var(--pink); }
 #btnPin.on svg { transform: rotate(-30deg); }
-#btnMini svg, #btnClose svg, #dClose svg { fill: none; }
+#btnMinimize svg, #btnClose svg, #dClose svg { fill: none; }
+
+/* The disclosure follows the visible perimeter, not the clipped card width. */
+.collapse-strip {
+  flex: none;
+  align-self: flex-end;
+  width: calc(378px + (100% - 378px) * var(--detail-reveal));
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  -webkit-app-region: no-drag;
+}
+.collapse-strip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.collapse-strip:hover { background: var(--hover); color: var(--ink); }
+.collapse-strip:focus-visible { outline: 2px solid var(--green); outline-offset: -3px; }
+.add-task button.plus { flex: none; width: 24px; height: 28px; border-radius: 5px; -webkit-app-region: no-drag; }
+.add-task button.plus:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 
 /* ---------- tabs ---------- */
 .tabs {
@@ -257,7 +287,7 @@ body.open .card { --detail-reveal: 1; }
 .add-task:focus-within { border-color: #CFE0CF; box-shadow: 0 0 0 4px rgba(93, 162, 113, .10); }
 .add-task .plus, .sub-add .plus { font-size: 20px; font-weight: 300; color: var(--muted); line-height: 1; transition: transform .3s var(--spring), color .2s; }
 .add-task:focus-within .plus { transform: rotate(90deg); color: var(--green); }
-.add-task input { flex: 1; height: 100%; font-size: 14px; }
+.add-task input { flex: 1; min-width: 0; height: 100%; font-size: 14px; }
 .add-task input::placeholder, .sub-add input::placeholder, .tag-input::placeholder, textarea::placeholder { color: var(--muted); }
 .hint { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; opacity: 0; transition: opacity .2s; }
 .add-task:focus-within .hint { opacity: 1; }
@@ -419,11 +449,17 @@ body:not(.expanded) .toast { left: calc(100% - 200px); max-width: 356px; white-s
 .toast button { color: #9FD2AC; font-weight: 600; }
 
 /* ---------- mini mode ---------- */
-body.mini .tabs, body.mini .panes { display: none; }
-body.mini .card { height: 56px; }
+body.mini .tabs, body.mini .tasks, body.mini .detail-col,
+body.mini #btnMenu, body.mini .add-task .hint { display: none; }
+body.mini .list-content { padding-bottom: 8px; }
+body.mini .add-task { height: 38px; margin-top: 0; }
 body.mini .header { cursor: default; }
-.mini-count { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 4px; display: none; }
-body.mini .mini-count { display: inline; }
+body.mini .toast {
+  left: calc(100% - 260px); top: 16px; bottom: auto;
+  max-width: 228px; max-height: 44px; padding: 5px 8px;
+  font-size: 12px; line-height: 16px; overflow: auto;
+  -webkit-app-region: no-drag;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
