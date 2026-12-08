@@ -34,7 +34,7 @@ test('NSIS registers Taskofon as the Windows uninstall publisher', async () => {
 
 test('Taskofon uses supplied icons and consistent release metadata', () => {
   const fs = require('node:fs');
-  assert.equal(pkg.version, '1.0.2');
+  assert.equal(pkg.version, '1.0.3');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.deepEqual(pkg.repository, {type: 'git', url: 'https://github.com/spitoutzi/taskofon.git'});
