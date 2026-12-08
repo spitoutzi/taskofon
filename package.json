@@ -1,7 +1,7 @@
 {
   "name": "taskofon",
   "productName": "Taskofon",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Taskofon — a local desktop task widget",
   "main": "main.js",
   "scripts": {
